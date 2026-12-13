@@ -9,6 +9,7 @@ import { extractSection, getFtpProblem, getFtpSections, getQuotes } from "@/lib/
 import { VISUALIZERS } from "@/viz/registry";
 import PlayerClient from "@/viz/PlayerClient";
 import Step, { Reveal } from "@/components/Step";
+import { LangPanels, LangToggle } from "@/components/LangSwitch";
 
 export const dynamicParams = false;
 export function generateStaticParams() {
@@ -53,6 +54,7 @@ export default async function FtpProblemPage({ params }: PageProps<"/ftp/[sectio
         {p.link && <a href={p.link} target="_blank" rel="noreferrer" className="btn">Practice ↗</a>}
         <SolvedToggle id={`ftp/${p.number}`} />
       </div>
+      <div className="mt-3"><LangToggle size="sm" /></div>
 
       <Step n={++n} title="Understand the problem" hint="Read it slowly. Work through the example by hand first.">
         <Markdown source={s1} baseDir={p.dir} />
@@ -84,10 +86,15 @@ export default async function FtpProblemPage({ params }: PageProps<"/ftp/[sectio
         </Step>
       )}
 
-      {p.code && (
+      {(p.code || p.java) && (
         <Step n={++n} title="Write the code yourself" hint="Try it from memory first, then open the solution to compare.">
-          <Reveal label="Show the C++ solution">
-            <Code code={p.code} file={`${p.dir}/solution.cpp`} />
+          <Reveal label="Show the solution">
+            <div className="p-4">
+              <LangPanels
+                cpp={p.code ? <><Code code={p.code} file={`${p.dir}/solution.cpp`} /><p className="mt-2 text-xs text-[var(--muted)]">Run: <code>g++ -std=c++17 solution.cpp -o sol &amp;&amp; ./sol</code></p></> : null}
+                java={p.java ? <><Code code={p.java} lang="java" file={`${p.dir}/Solution.java`} /><p className="mt-2 text-xs text-[var(--muted)]">Run: <code>javac Solution.java &amp;&amp; java Solution</code></p></> : null}
+              />
+            </div>
           </Reveal>
         </Step>
       )}

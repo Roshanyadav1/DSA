@@ -2,8 +2,8 @@ import fs from "node:fs";
 import path from "node:path";
 import matter from "gray-matter";
 
-/** Repo root = parent of the web/ folder. */
-export const REPO_ROOT = path.resolve(/*turbopackIgnore: true*/ process.cwd(), "..");
+/** All Markdown + solution files live in web/content (self-contained for deployment). */
+export const REPO_ROOT = path.resolve(/*turbopackIgnore: true*/ process.cwd(), "content");
 const DSA_DIR = path.join(/*turbopackIgnore: true*/ REPO_ROOT, "dsa");
 const SD_DIR = path.join(/*turbopackIgnore: true*/ REPO_ROOT, "system-design");
 const ROADMAP_FILE = path.join(/*turbopackIgnore: true*/ REPO_ROOT, "roadmap", "ROADMAP.md");
@@ -216,6 +216,7 @@ export function resolveRepoLink(href: string, fromDir: string): string | null {
   if (target === "FTP Plan" || target === "FTP Plan/README.md") return `/ftp${suffix}`;
   if ((m = target.match(/^faang\/(top-questions|interview-process|practice-routine|behavioral)\.md$/)))
     return `/faang?tab=${{"top-questions": "questions", "interview-process": "interview", "practice-routine": "practice", behavioral: "behavioral"}[m[1]]}${suffix}`;
+  if (target.startsWith("practice-sheet")) return `/practice${suffix}`;
   if (target === "faang" || target === "faang/README.md") return `/faang${suffix}`;
   if (target === "guides/TIPS_AND_TRICKS.md") return `/tips${suffix}`;
   if (target === "guides/MOTIVATION.md") return `/tips#motivation`;
@@ -302,10 +303,12 @@ export function getFtpProblem(section: string, slug: string) {
   if (!meta) return null;
   const abs = path.join(/*turbopackIgnore: true*/ REPO_ROOT, meta.dir);
   const codeFile = path.join(/*turbopackIgnore: true*/ abs, "solution.cpp");
+  const javaFile = path.join(/*turbopackIgnore: true*/ abs, "Solution.java");
   return {
     ...meta,
     body: readMd(path.join(/*turbopackIgnore: true*/ abs, "README.md"))?.content ?? "",
     code: fs.existsSync(codeFile) ? fs.readFileSync(codeFile, "utf8") : null,
+    java: fs.existsSync(javaFile) ? fs.readFileSync(javaFile, "utf8") : null,
   };
 }
 
@@ -364,6 +367,17 @@ const FTP_FOR_TOPIC: Record<string, string> = {
   hashing: "miscellaneous", greedy: "miscellaneous", tries: "miscellaneous",
 };
 
+const SHEET_FOR_TOPIC: Record<string, [string, string]> = {
+  foundations: ["basics-math-logic", "Basics: Math & Logic"], arrays: ["arrays-easy", "Arrays"], strings: ["strings", "Strings"],
+  hashing: ["hashing", "Hashing"], "two-pointers": ["sliding-window-two-pointers", "Sliding Window & Two Pointers"],
+  "sliding-window": ["sliding-window-two-pointers", "Sliding Window & Two Pointers"], sorting: ["sorting", "Sorting"],
+  "binary-search": ["binary-search", "Binary Search"], "recursion-backtracking": ["recursion-backtracking", "Recursion & Backtracking"],
+  "linked-list": ["linked-list", "Linked List"], "stack-queue": ["stack-queue", "Stack & Queue"], trees: ["binary-trees", "Binary Trees"],
+  "binary-search-tree": ["binary-search-trees", "Binary Search Trees"], heaps: ["heaps", "Heaps"], graphs: ["graphs", "Graphs"],
+  "dynamic-programming": ["dynamic-programming", "Dynamic Programming"], greedy: ["greedy", "Greedy"], tries: ["tries", "Tries"],
+  "bit-manipulation": ["bit-manipulation", "Bit Manipulation"],
+};
+
 export function getGettingStarted() {
   const md = readMd(path.join(/*turbopackIgnore: true*/ GUIDES_DIR, "GETTING_STARTED.md"));
   return md ? { title: String(md.data.title), summary: String(md.data.summary ?? ""), body: md.content } : null;
@@ -397,7 +411,10 @@ export function getLearningPath(): PathStage[] {
         { id: `step:${t.slug}:practice`, kind: "practice", title: "Practice: pick 2 Easy problems from the practice set", href: `/dsa/${t.slug}?tab=practice`, hint: "Repetition is what makes a pattern stick." },
         { id: `step:${t.slug}:quiz`, kind: "quiz", title: "Check yourself: answer 3 interview questions", href: `/dsa/${t.slug}?tab=interview`, hint: "Answer out loud first, then compare with the written answer." },
       ],
-      extra: ftpSec ? [{ label: `Extra practice: FTP · ${ftpSec.title}`, href: `/ftp/${ftpSec.slug}` }] : undefined,
+      extra: [
+        ...(SHEET_FOR_TOPIC[t.slug] ? [{ label: `Practice sheet: ${SHEET_FOR_TOPIC[t.slug][1]}`, href: `/practice#${SHEET_FOR_TOPIC[t.slug][0]}` }] : []),
+        ...(ftpSec ? [{ label: `Extra practice: FTP · ${ftpSec.title}`, href: `/ftp/${ftpSec.slug}` }] : []),
+      ],
     });
   }
   const top = getFaangQuestions().filter((q) => q.top);
@@ -420,4 +437,34 @@ export function getLearningPath(): PathStage[] {
     });
   }
   return stages;
+}
+
+/* ===================== Concept-wise practice sheet ===================== */
+export interface SheetProblem { n: number; title: string; level: Difficulty; leetcode: string | null; gfg: string | null; learn: string | null }
+export interface SheetConcept { step: number; slug: string; title: string; blurb: string; problems: SheetProblem[] }
+export function getPracticeSheet(): { intro: string; concepts: SheetConcept[] } {
+  const md = readMd(path.join(/*turbopackIgnore: true*/ REPO_ROOT, "practice-sheet", "README.md"));
+  if (!md) return { intro: "", concepts: [] };
+  const parts = md.content.split(/^## /m);
+  const intro = parts[0].replace(/^# .+\n/, "").trim();
+  const concepts = parts.slice(1).map((chunk): SheetConcept => {
+    const head = chunk.split("\n")[0].trim();
+    const m = head.match(/^Step (\d+): (.+)$/);
+    const title = m ? m[2] : head;
+    const blurb = chunk.match(/^_(.+)_$/m)?.[1] ?? "";
+    const rows = chunk.split("\n").filter((l) => /^\|\s*\d+\s*\|/.test(l));
+    const problems = rows.map((l): SheetProblem => {
+      const c = l.split("|").slice(1, -1).map((x) => x.trim());
+      const url = (cell: string) => cell.match(/\((https?:[^)]+)\)/)?.[1] ?? null;
+      const learnHref = c[5]?.match(/\]\(([^)]+)\)/)?.[1];
+      return {
+        n: Number(c[0]), title: c[1],
+        level: (["Easy", "Medium", "Hard"].includes(c[2]) ? c[2] : "Medium") as Difficulty,
+        leetcode: url(c[3]), gfg: url(c[4]),
+        learn: learnHref ? resolveRepoLink(learnHref, "practice-sheet") : null,
+      };
+    });
+    return { step: m ? Number(m[1]) : 0, slug: title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""), title, blurb, problems };
+  });
+  return { intro, concepts };
 }

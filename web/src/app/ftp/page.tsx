@@ -3,6 +3,7 @@ import Link from "next/link";
 import { getFtpSections, getQuotes } from "@/lib/content";
 import { ProgressBar } from "@/components/Progress";
 import Quote from "@/components/Quote";
+import { LangToggle } from "@/components/LangSwitch";
 
 export const metadata: Metadata = { title: "FTP Career Plan — DSA" };
 
@@ -21,6 +22,7 @@ export default function FtpIndex() {
         <p className="mt-3 max-w-2xl text-[var(--muted)]">
           All the DSA questions from the FTP Career Plan, in 10 sections. Each has an explanation, a dry run, tips and tricks, and a C++ solution. Problems marked <span className="neon-text-lime">▶</span> have a neon animation you can step through.
         </p>
+        <div className="mt-4 flex flex-wrap items-center gap-3"><LangToggle /><span className="text-xs text-[var(--muted)]">Every FTP solution is available in C++ and Java. Your choice is remembered.</span></div>
       </header>
 
       <section className="grid grid-cols-2 gap-3 md:grid-cols-5">

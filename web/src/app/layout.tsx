@@ -19,6 +19,7 @@ const NAV = [
   { href: "/learn", label: "★ Start Here", primary: true },
   { href: "/dsa", label: "DSA" },
   { href: "/ftp", label: "⚡ FTP Plan", neon: true },
+  { href: "/practice", label: "Practice Sheet" },
   { href: "/faang", label: "FAANG" },
   { href: "/visualizer", label: "Visualizer" },
   { href: "/system-design", label: "System Design" },
